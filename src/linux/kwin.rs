@@ -955,10 +955,14 @@ fn sync_kwin_rules_impl(config: Option<&Config>) -> Result<()> {
   // and keep every group's values so unchanged rules can be skipped.
   let mut janq_rules = FxHashMap::default();
   let mut group_values: FxHashMap<String, FxHashMap<String, String>> = FxHashMap::default();
-  let kwinrulesrc_path = std::env::var_os("HOME")
+  // Same file kreadconfig6/kwriteconfig6 use: they follow $XDG_CONFIG_HOME, but treat an
+  // empty or relative value as unset.
+  let kwinrulesrc_path = std::env::var_os("XDG_CONFIG_HOME")
     .map(std::path::PathBuf::from)
+    .filter(|dir| dir.is_absolute())
+    .or_else(|| janq::paths::home_dir().map(|h| h.join(".config")))
     .unwrap_or_default()
-    .join(".config/kwinrulesrc");
+    .join("kwinrulesrc");
 
   if let Ok(content) = std::fs::read_to_string(&kwinrulesrc_path) {
     let mut current_group = String::new();
@@ -968,7 +972,11 @@ fn sync_kwin_rules_impl(config: Option<&Config>) -> Result<()> {
         current_group = line[1..line.len() - 1].to_string();
         continue;
       }
-      if line.starts_with("Description=janq automated icon fix") {
+      // janq only ever creates numeric ids. A copy made in System Settings keeps the
+      // description but gets a UUID, and must not be treated (and purged) as janq's.
+      if line.starts_with("Description=janq automated icon fix")
+        && current_group.parse::<u32>().is_ok()
+      {
         let desc = line.trim_start_matches("Description=").trim().to_string();
         janq_rules.insert(current_group.clone(), desc);
       }
@@ -1015,10 +1023,19 @@ fn sync_kwin_rules_impl(config: Option<&Config>) -> Result<()> {
       .collect()
   };
 
+  // An empty list next to existing user rules means janq couldn't read it (a failed read,
+  // or a key Plasma renamed). Writing janq's ids alone would make KWin drop every user rule.
+  let list_unreadable = rule_ids.is_empty()
+    && group_values
+      .keys()
+      .any(|group| !group.is_empty() && group != "General" && !janq_rules.contains_key(group));
+
+  // Count every group in the file, not just listed ones, so a new janq rule never
+  // reuses the id of an existing (possibly user) group.
   let mut next_id = rule_ids
     .iter()
     .filter_map(|s| s.parse::<u32>().ok())
-    .chain(janq_rules.keys().filter_map(|k| k.parse::<u32>().ok()))
+    .chain(group_values.keys().filter_map(|k| k.parse::<u32>().ok()))
     .max()
     .unwrap_or(0)
     + 1;
@@ -1119,8 +1136,28 @@ fn sync_kwin_rules_impl(config: Option<&Config>) -> Result<()> {
         }
       }
 
-      let _ = std::fs::write(&kwinrulesrc_path, new_lines.join("\n"));
+      // Write a temp file and rename it over the original, so a crash or a concurrent
+      // KWin save mid-write can't leave a truncated file and wipe the user's rules.
+      // Resolve symlinks first so a dotfile-managed link isn't replaced by a plain file.
+      let target = std::fs::canonicalize(&kwinrulesrc_path).unwrap_or(kwinrulesrc_path.clone());
+      let tmp = target.with_extension("janq-tmp");
+      let written = std::fs::write(&tmp, new_lines.join("\n")).is_ok()
+        && std::fs::metadata(&target)
+          .and_then(|m| std::fs::set_permissions(&tmp, m.permissions()))
+          .is_ok()
+        && std::fs::rename(&tmp, &target).is_ok();
+      if !written {
+        let _ = std::fs::remove_file(&tmp);
+      }
     }
+  }
+
+  if list_changed && list_unreadable {
+    println!(
+      "janq: Could not read the KWin rule list in {:?}; leaving it unchanged to keep existing rules.",
+      kwinrulesrc_path
+    );
+    list_changed = false;
   }
 
   if list_changed {

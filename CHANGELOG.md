@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 No changes yet.
 
+## [1.1.5] - 2026-12-06
+
+### Changed
+- **(Linux) Safer cleanup of old KWin rules**: When janq removes its own outdated window rules, it now writes `kwinrulesrc` to a temporary file and swaps it in. A crash or a simultaneous save by KWin during cleanup can no longer leave the file cut short and lose the user's window rules.
+- **(Linux) More protection for user KWin rules**:
+  - janq now uses the same `kwinrulesrc` as KDE's tools when `$XDG_CONFIG_HOME` is set.
+  - It leaves the rule list alone when it can't read it, instead of replacing it with only its own rules.
+  - New janq rules never reuse the id of an existing rule.
+  - A copy of a janq rule made in System Settings is no longer deleted as one of janq's own.
+
 ## [1.1.4] - 2026-11-15
 
 ### Fixed
