@@ -36,7 +36,7 @@ zbus = { version = "5.0", default-features = false, features = ["tokio"] }
 tokio = { version = "1.49.0", features = ["process"] }
 
 [target.'cfg(windows)'.dependencies]
-notify = { version = "9.0.0-rc.4", default-features = false }
+notify = { version = "9.0", default-features = false }
 # Windows needs multi-threaded runtime and named pipe support
 tokio = { version = "1.49.0", features = ["rt-multi-thread", "net", "io-util"] }
 windows = { version = "0.62", features = [
