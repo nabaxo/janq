@@ -395,14 +395,25 @@
       startAnimation();
       return;
     }
+    // Some windows never get pulled back (e.g. a running Kate taken over by janq), so
+    // the signal never comes. Start anyway after 100ms; measured pull-backs take 1-12ms.
+    let started = false;
+    const ackFallback = new QTimer();
+    ackFallback.interval = 100;
+    ackFallback.singleShot = true;
     const onAck = () => {
+      if (started) return;
+      started = true;
+      ackFallback.stop();
       target.frameGeometryChanged.disconnect(onAck);
       target.frameGeometry = { x: startX, y: startY, width: finalWidth, height: finalHeight };
       startAnimation();
     };
+    ackFallback.timeout.connect(onAck);
     target.frameGeometryChanged.connect(onAck);
     preFocused = true;
     focusKick(target, false);
+    if (!started) ackFallback.start();
   };
 
   if (config.shouldShow) {

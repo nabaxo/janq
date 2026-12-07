@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 No changes yet.
 
+## [1.1.6] - 2026-12-07
+
+### Fixed
+- **(Linux) App stayed invisible when shown on Plasma 6.8**: An app that was already running when janq took it over (seen with Kate) got focus on show but never slid in, staying transparent and offscreen. If KWin hasn't moved the window within 100 ms of focusing it, janq now starts the slide anyway.
+
 ## [1.1.5] - 2026-12-06
 
 ### Changed
