@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 No changes yet.
 
+## [1.1.7] - 2026-12-10
+
+### Fixed
+- **(Linux) Negative `depth_offset` ignored on Plasma 6.8**: A shown app meant to sit partly past the screen edge (e.g. `depth_offset = "-30px"` to hide an app's own titlebar) snapped back fully on screen right after it slid in. janq now puts it back at its shown position. Moving or resizing the window by hand is left alone.
+
 ## [1.1.6] - 2026-12-07
 
 ### Fixed

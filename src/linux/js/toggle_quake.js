@@ -184,6 +184,28 @@
     keepParkedAt(win, park.x, park.y);
   };
 
+  // Plasma 6.8 pulls a focused window that sticks out past the screen edge back on
+  // screen, undoing a negative depth_offset or hide_titlebar. Put it back when only
+  // the slide axis moved, by no more than the overhang. Lives until the next toggle
+  // unloads this script.
+  const keepShownAt = (x, y, w, h) => {
+    let overhang;
+    if (config.slideFrom === "top") overhang = fullArea.y - y;
+    else if (config.slideFrom === "bottom") overhang = (y + h) - (fullArea.y + fullArea.height);
+    else if (config.slideFrom === "left") overhang = fullArea.x - x;
+    else overhang = (x + w) - (fullArea.x + fullArea.width);
+    if (overhang <= 0) return;
+    target.frameGeometryChanged.connect(() => {
+      if (target.move || target.resize) return;
+      const g = target.frameGeometry;
+      if (Math.abs(g.width - w) > 1 || Math.abs(g.height - h) > 1) return;
+      const moved = isHorizontalSlide ? Math.abs(g.x - x) : Math.abs(g.y - y);
+      const fixedMoved = isHorizontalSlide ? Math.abs(g.y - y) : Math.abs(g.x - x);
+      if (fixedMoved > 1 || moved <= 1 || moved > overhang + 1) return;
+      target.frameGeometry = { x: x, y: y, width: w, height: h };
+    });
+  };
+
   // Their listeners went away when janq_init_script was unloaded before this toggle.
   for (const h of hiddenSiblings) {
     if (h.client !== target) keepParked(h.client, h.client.frameGeometry.x, h.client.frameGeometry.y, h.dir);
@@ -281,6 +303,7 @@
           if (config.shouldShow) {
             target.opacity = 1.0;
             target.frameGeometry = { x: finalX, y: finalY, width: finalWidth, height: finalHeight };
+            keepShownAt(finalX, finalY, finalWidth, finalHeight);
             focusKick(target, false);
             connectFocusWatcher();
           } else {
@@ -348,6 +371,7 @@
         if (config.forcePriority) target.fullScreen = true;
         target.opacity = 1.0;
         target.frameGeometry = { x: finalX, y: finalY, width: finalWidth, height: finalHeight };
+        keepShownAt(finalX, finalY, finalWidth, finalHeight);
         focusKick(target, false);
         connectFocusWatcher();
       } else {
